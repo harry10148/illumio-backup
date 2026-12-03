@@ -244,6 +244,8 @@ crontab -e
 
 ## 7. 其他常用指令 (手動還原)
 
+依下列順序執行（依原廠「Restore from Data Backup」程序）：
+
 ```bash
 # 停止服務
 sudo -u ilo-pce illumio-pce-ctl stop
@@ -252,14 +254,22 @@ sudo -u ilo-pce illumio-pce-ctl start --runlevel 1
 # 等待集群狀態
 sudo -u ilo-pce illumio-pce-ctl cluster-status -w
 
-# 執行還原
+# 在 Database Primary 節點：還原 Policy DB，接著 migrate
 sudo -u ilo-pce illumio-pce-db-management restore --file /path/to/backup.dump
-sudo -u ilo-pce illumio-pce-db-management traffic restore --file /path/to/traffic.tar.gz
-
-# Migrate Database
 sudo -u ilo-pce illumio-pce-db-management migrate
 
-# 恢復為 Runlevel 5 並關閉 Listen-only mode
+# 還原 Traffic DB（提示時回答 yes，會自動 migrate 並回到 Runlevel 5）
+sudo -u ilo-pce illumio-pce-db-management traffic restore --file /path/to/traffic.tar.gz
+
+# 上一步回答 no 時才需要：手動恢復為 Runlevel 5
 sudo -u ilo-pce illumio-pce-ctl set-runlevel 5
+sudo -u ilo-pce illumio-pce-ctl cluster-status -w
+```
+
+- 備份檔要放在 `ilo-pce` 帳號讀得到的位置。
+- 多節點叢集：Policy DB 在 Database Primary 節點還原（`illumio-pce-db-management show-primary` 查詢），Redis 檔複製到另一台 data node 的步驟依原廠程序。
+- 還原前有啟用 Listen Only 的話，**先確認 VEN 都已重新回報 heartbeat，再解除**；太早解除可能讓主機被判定離線、從政策中移除。確認後：
+
+```bash
 sudo -u ilo-pce illumio-pce-ctl listen-only-mode disable
 ```

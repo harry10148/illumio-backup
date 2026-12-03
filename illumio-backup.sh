@@ -207,9 +207,9 @@ log() {
     fi
 
     if [[ "$LEVEL" == "ERROR" ]]; then
-        logger -p user.err  -t "illumio-backup" "${MSG}"
+        logger -p user.err  -t "illumio-backup" -- "${MSG}"
     else
-        logger -p user.info -t "illumio-backup" "${MSG}"
+        logger -p user.info -t "illumio-backup" -- "${MSG}"
     fi
 }
 
