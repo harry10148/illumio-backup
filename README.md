@@ -241,7 +241,7 @@ crontab -e
 ---
 
 ## 7. Illumio Database Restore Commands
-For manual disaster recovery scenarios:
+For manual disaster recovery scenarios. Follow the order below (per the Illumio "Restore from Data Backup" procedure):
 
 ```bash
 # Stop services
@@ -251,14 +251,22 @@ sudo -u ilo-pce illumio-pce-ctl start --runlevel 1
 # Check cluster status
 sudo -u ilo-pce illumio-pce-ctl cluster-status -w
 
-# Restore databases
+# On the Database Primary node: restore the policy DB, then migrate
 sudo -u ilo-pce illumio-pce-db-management restore --file /path/to/backup.dump
-sudo -u ilo-pce illumio-pce-db-management traffic restore --file /path/to/traffic.tar.gz
-
-# Migrate database
 sudo -u ilo-pce illumio-pce-db-management migrate
 
-# Set to Runlevel 5 and disable listen-only-mode
+# Restore the traffic DB (answer "yes" when prompted to migrate and return to Runlevel 5)
+sudo -u ilo-pce illumio-pce-db-management traffic restore --file /path/to/traffic.tar.gz
+
+# Only if you answered "no" above: set Runlevel 5 manually
 sudo -u ilo-pce illumio-pce-ctl set-runlevel 5
+sudo -u ilo-pce illumio-pce-ctl cluster-status -w
+```
+
+- The backup files must be readable by the `ilo-pce` user.
+- Multi-node clusters: run the policy DB restore on the Database Primary node (`illumio-pce-db-management show-primary`), and follow the vendor procedure for copying the Redis file to the other data node.
+- If Listen Only mode was enabled before the restore, **do not disable it until the VENs have reported heartbeats again**. Disabling it too early can mark workloads offline and remove them from policy. Once confirmed:
+
+```bash
 sudo -u ilo-pce illumio-pce-ctl listen-only-mode disable
 ```
